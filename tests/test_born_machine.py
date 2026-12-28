@@ -69,3 +69,13 @@ def test_training_learns_a_uniform_set_and_stays_canonical():
     for tensor in tensors[1:]:
         gram = np.einsum("lar,mar->lm", tensor, tensor)
         np.testing.assert_allclose(gram, np.diag(np.diag(gram)), atol=1e-10)
+
+
+def test_bonds_grow_across_constant_sites():
+    """The null vectors of the split let correlations build up across blank sites."""
+    bits = np.random.default_rng(0).integers(2, size=(200, 4))
+    data = np.concatenate([bits, np.zeros((200, 20), int), bits], axis=1)
+    tensors = born_machine.random_mps(jax.random.key(0), 28, 2)
+    for _ in range(3):
+        tensors, nll = born_machine.train_loop(tensors, data, 0.05, 16)
+    assert nll < 3.5

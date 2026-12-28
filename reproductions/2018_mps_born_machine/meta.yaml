@@ -26,7 +26,8 @@ description: >-
   The default scale covers 8 of the 15 bond dimensions in Figure 3, from 10 to 150, with
   the paper's images and system size. The final NLL is within 0.5% of the published values
   up to bond dimension 100 and 1.0% above at 150 (32.28 against 31.96), where training
-  stopped after 26 loops against the authors' 90. The approach to ln|T| = 6.91 above
+  stopped after 26 loops; the authors' log marks their
+  halt criterion after loop 69 and continues to loop 90. The approach to ln|T| = 6.91 above
   bond dimension 150, and the third inset, at 750, are not run, hence the partial status.
   The paper does not give the training schedule or the plotted numbers. Both come from the
   authors' public repository, as do the binarized images, which the default scale downloads
