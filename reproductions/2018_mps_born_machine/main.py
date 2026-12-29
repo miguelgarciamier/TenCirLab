@@ -113,6 +113,7 @@ def main():
                 tensors, jnp.eye(2)[None], sample_key, SHOTS, block_size=SHOTS
             )
             samples[f"D{bond}"] = np.asarray(drawn)
+        del tensors  # Free this MPS before the next, larger one is trained.
 
     out.mkdir(parents=True, exist_ok=True)
     metrics = {"scale": args.scale, "samples": len(data), "records": records}

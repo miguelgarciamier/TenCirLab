@@ -140,7 +140,7 @@ def train_loop(
 
 @jax.jit
 def log_probability(tensors: tuple[jax.Array, ...], data: jax.Array) -> jax.Array:
-    """Log-probability of each string under a normalized real MPS, -inf if impossible."""
+    """Log-probability of each string under a normalized real MPS, or -inf."""
     columns = jnp.asarray(data, jnp.int32).T
     return 2 * _environments(_mps.pad_mps(tensors), columns)[1]
 

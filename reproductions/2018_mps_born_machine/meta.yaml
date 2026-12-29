@@ -41,8 +41,10 @@ description: >-
   singular values below 1e-50 of the largest; here there is no cutoff, and the null vectors
   of the split are kept up to the allocated rank. Dropping them stops bonds from growing
   across pixels that are blank in all images and left the NLL at 64 after six loops at bond
-  dimension 100, against 43 with them. (4) Each loop runs left to right and back, the
-  mirror image of the authors' order, so that the center ends where sampling needs it.
+  dimension 100, against 43 with them; that comparison is between variants of this code, not with
+  the script. (4) Each loop runs left to right and back, so that the center ends where
+  sampling needs it, and visits all 783 bonds each way. The authors sweep in the opposite
+  order and visit each end bond once per loop instead of twice.
   (5) The split diagonalizes a Gram matrix in 64-bit in place of an SVD. There is one random
   initialization per point. The test scale trains on the 30 images of 4x4 Bars and Stripes
   and needs no download.
@@ -54,12 +56,12 @@ paper_scale: >-
   With the authors' loop counts the whole figure extrapolates to about three days on these
   two cores, dominated by the eigendecomposition of matrices of twice the bond dimension. GPU
   time was not measured. The padded state is allocated once and its buffer is reused by
-  every loop, so no second copy of the MPS is alive outside the compiled loop. The compiler reports a
+  every loop, and each MPS is freed before the next one is trained. The compiler reports a
   device peak of 35 GiB at 750 and 94 GiB at 1300 in 64-bit, including the state (6.6 and
   19.7 GiB); 32-bit halves this, and at 100 the NLL after 12 loops in 32-bit is 0.5% above
   the authors' value. The authors' code keeps the site tensors and the environments of all
-  samples (cumulants) in host memory and moves them to the GPUs one bond and 200 samples at
-  a time. Here both stay on the device, which avoids transfers inside the compiled sweep at
+  samples (cumulants) in host memory and moves them to the GPUs one bond and 200 samples
+  per GPU at a time, on five GPUs. Here both stay on the device, which avoids transfers inside the compiled sweep at
   the cost of device memory: the environment cache of 1000 images takes 7.6 GiB at 1300 in
   64-bit. A device with less memory than the peak would need that offloading. No algorithm
   is missing.
