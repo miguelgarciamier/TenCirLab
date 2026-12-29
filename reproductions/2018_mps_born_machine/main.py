@@ -77,15 +77,16 @@ def mnist_images():
 def train(key, data, max_bond, max_loops):
     """Sweep until a loop improves the NLL by at most the tolerance."""
     tensors = born_machine.random_mps(key, data.shape[1], INITIAL_BOND)
+    state = born_machine.pad(tensors, max_bond)
     rate, history = INITIAL_RATE, [math.inf]
     for _ in range(max_loops):
-        tensors, nll = born_machine.train_loop(tensors, data, rate, max_bond)
+        state, nll = born_machine.train_loop(state, data, rate)
         history.append(float(nll))
         if history[-1] > history[-2]:
             rate *= RATE_DECAY
         elif history[-1] >= history[-2] - TOLERANCE:
             break
-    return tensors, history[1:]
+    return born_machine.unpad(state), history[1:]
 
 
 def main():

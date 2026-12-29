@@ -20,8 +20,9 @@ def _mirror(sites):
 
 
 def _normalize(vectors):
+    """Scale each row to unit norm. Zero rows stay zero, with a log scale of -inf."""
     scale = jnp.linalg.norm(vectors, axis=-1, keepdims=True)
-    return vectors / scale, jnp.log(scale[:, 0])
+    return vectors / jnp.where(scale > 0, scale, 1), jnp.log(scale[:, 0])
 
 
 def _select(blocks, symbols):
@@ -103,37 +104,43 @@ def _half_sweep(sites, columns, rate):
     return jnp.concatenate([isometries, center[None]])
 
 
+def pad(tensors: tuple[jax.Array, ...], max_bond: int) -> jax.Array:
+    """Allocate the training state, (sites, max_bond, dim, max_bond), of an MPS."""
+    sites = _mps.pad_mps(tensors)
+    grow = max_bond - sites.shape[-1]
+    return jnp.pad(sites, ((0, 0), (0, grow), (0, 0), (0, grow)))
+
+
+def unpad(sites: jax.Array) -> tuple[jax.Array, ...]:
+    """Return the site tensors of a training state."""
+    return _mps.site_tensors(sites)
+
+
 @partial(jax.jit, donate_argnames="sites")
-def _train_loop(sites, columns, rate):
+def train_loop(
+    sites: jax.Array, data: jax.Array, rate: jax.Array
+) -> tuple[jax.Array, jax.Array]:
+    """
+    Sweep all bonds from left to right and back, with one gradient step per bond.
+
+    The state comes from pad, and its buffer is reused for the result. The real MPS is
+    normalized with its canonical center at site zero, on entry and on return. Data has
+    shape (samples, sites) and integer symbols. Each merged tensor of n elements moves
+    by 2 * rate * g, where g is minus half the gradient of the mean negative
+    log-likelihood (NLL), rescaled to norm n^(1/4) when it is shorter. Each bond can
+    double at every visit, up to the padded size. The second result is the mean NLL
+    after the loop.
+    """
+    columns = jnp.asarray(data, jnp.int32).T
     sites = _half_sweep(sites, columns, rate)
     sites = _mirror(_half_sweep(_mirror(sites), columns[::-1], rate))
     _, log_psi = _environments(sites, columns)
     return sites, -2 * log_psi.mean()
 
 
-def train_loop(
-    tensors: tuple[jax.Array, ...], data: jax.Array, rate: jax.Array, max_bond: int
-) -> tuple[tuple[jax.Array, ...], jax.Array]:
-    """
-    Sweep all bonds from left to right and back, with one gradient step per bond.
-
-    The real MPS is normalized with its canonical center at site zero, on entry and on
-    return. Data has shape (samples, sites) and integer symbols. Each merged tensor of
-    n elements moves by 2 * rate * g, where g is minus half the gradient of the mean
-    negative log-likelihood (NLL), rescaled to norm n^(1/4) when it is shorter.
-    Each bond can double at every visit, up to max_bond. The second result is the mean
-    NLL after the loop.
-    """
-    sites = _mps.pad_mps(tensors)
-    grow = max(max_bond - sites.shape[-1], 0)
-    sites = jnp.pad(sites, ((0, 0), (0, grow), (0, 0), (0, grow)))
-    sites, nll = _train_loop(sites, jnp.asarray(data, jnp.int32).T, rate)
-    return _mps.site_tensors(sites), nll
-
-
 @jax.jit
 def log_probability(tensors: tuple[jax.Array, ...], data: jax.Array) -> jax.Array:
-    """Log-probability of each string under a normalized real MPS."""
+    """Log-probability of each string under a normalized real MPS, -inf if impossible."""
     columns = jnp.asarray(data, jnp.int32).T
     return 2 * _environments(_mps.pad_mps(tensors), columns)[1]
 
